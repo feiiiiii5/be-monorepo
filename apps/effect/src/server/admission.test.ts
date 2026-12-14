@@ -68,9 +68,9 @@ describe(withAdmission, () => {
           response.headers["retry-after"],
           String(RETRY_AFTER_SECONDS)
         );
-        assert.deepStrictEqual(yield* bodyOf(response), {
-          message: "Service Unavailable",
-        });
+        const body = yield* bodyOf(response);
+
+        assert.deepStrictEqual(body, { message: "Service Unavailable" });
 
         yield* Deferred.succeed(release, true);
         yield* Fiber.join(first);

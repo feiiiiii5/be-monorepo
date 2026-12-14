@@ -132,10 +132,10 @@ describe(toErrorResponse, () => {
         Cause.die(new Error("connect ECONNREFUSED 5432"))
       );
 
+      const body = yield* bodyOf(response);
+
       assert.strictEqual(response.status, 500);
-      assert.deepStrictEqual(yield* bodyOf(response), {
-        message: SERVER_ERROR_MESSAGE,
-      });
+      assert.deepStrictEqual(body, { message: SERVER_ERROR_MESSAGE });
     })
   );
 
@@ -146,10 +146,10 @@ describe(toErrorResponse, () => {
       Effect.gen(function* defect() {
         const response = yield* toErrorResponse(Cause.die(new Error(message)));
 
+        const body = yield* bodyOf(response);
+
         assert.strictEqual(response.status, 500);
-        assert.deepStrictEqual(yield* bodyOf(response), {
-          message: SERVER_ERROR_MESSAGE,
-        });
+        assert.deepStrictEqual(body, { message: SERVER_ERROR_MESSAGE });
       })
   );
 
@@ -172,11 +172,10 @@ describe(toErrorResponse, () => {
         routeMiss("http://localhost/nope?page=2")
       );
 
+      const body = (yield* bodyOf(response)) as { location: string };
+
       assert.strictEqual(response.status, 404);
-      assert.strictEqual(
-        ((yield* bodyOf(response)) as { location: string }).location,
-        "/nope"
-      );
+      assert.strictEqual(body.location, "/nope");
     })
   );
 
@@ -210,11 +209,10 @@ describe(toErrorResponse, () => {
         )
       );
 
+      const body = (yield* bodyOf(response)) as { message: string };
+
       assert.strictEqual(response.status, 400);
-      assert.include(
-        ((yield* bodyOf(response)) as { message: string }).message,
-        "expected a JSON body"
-      );
+      assert.include(body.message, "expected a JSON body");
     })
   );
 
@@ -227,11 +225,10 @@ describe(toErrorResponse, () => {
 
       const response = yield* toErrorResponse(Cause.die(chosenResponse));
 
+      const body = yield* bodyOf(response);
+
       assert.strictEqual(response.status, 429);
-      assert.deepStrictEqual(yield* bodyOf(response), {
-        message: "over quota",
-        retryAfter: 30,
-      });
+      assert.deepStrictEqual(body, { message: "over quota", retryAfter: 30 });
     })
   );
 });

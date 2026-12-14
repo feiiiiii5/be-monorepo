@@ -60,15 +60,11 @@ interface AdmissionOptions {
 const admissionFor = (options: AdmissionOptions) =>
   Layer.unwrap(
     Effect.gen(function* makeAdmission() {
-      const requests = withAdmission(
-        yield* Semaphore.make(options.requests),
-        "requests"
-      );
+      const requestSlots = yield* Semaphore.make(options.requests);
+      const probeSlots = yield* Semaphore.make(options.probes);
 
-      const probes = withAdmission(
-        yield* Semaphore.make(options.probes),
-        "probes"
-      );
+      const requests = withAdmission(requestSlots, "requests");
+      const probes = withAdmission(probeSlots, "probes");
 
       return HttpRouter.middleware(
         (httpEffect) =>

@@ -1,5 +1,6 @@
 import { afterAll, assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
+import { SecureRandom } from "effect/crypto";
 import {
   HttpRouter,
   HttpServer,
@@ -33,7 +34,10 @@ const failing = Layer.mergeAll(
     "/teapot",
     Effect.die(HttpServerResponse.text("I am a teapot", { status: 418 }))
   ),
-  Layer.flatMap(requestId, () => onError)
+  Layer.flatMap(
+    Layer.provide(requestId, SecureRandom.layerWebCrypto),
+    () => onError
+  )
 );
 
 const { dispose, handler } = HttpRouter.toWebHandler(

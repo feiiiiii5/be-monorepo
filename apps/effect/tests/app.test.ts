@@ -77,15 +77,12 @@ describe("app routes", () => {
           handler(new Request(`http://localhost${path}`))
         );
 
+        const body = (yield* Effect.promise(async () => response.json())) as {
+          location: string;
+        };
+
         assert.strictEqual(response.status, 404);
-        assert.strictEqual(
-          (
-            (yield* Effect.promise(async () => response.json())) as {
-              location: string;
-            }
-          ).location,
-          path
-        );
+        assert.strictEqual(body.location, path);
       })
   );
 

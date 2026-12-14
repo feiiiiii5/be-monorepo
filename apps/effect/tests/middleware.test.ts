@@ -208,28 +208,33 @@ describe("the global middleware", () => {
     it.effect("counts a timeout as failed work of the kind timeout", () =>
       Effect.gen(function* timedOut() {
         const response = yield* fetchGolden("/slow");
+        const timeouts = yield* failureCount("timeout");
+        const defects = yield* failureCount("defect");
 
         assert.strictEqual(response.status, 504);
-        assert.strictEqual(yield* failureCount("timeout"), 1);
-        assert.strictEqual(yield* failureCount("defect"), 0);
+        assert.strictEqual(timeouts, 1);
+        assert.strictEqual(defects, 0);
       })
     );
 
     it.effect("counts a defect as failed work of the kind defect", () =>
       Effect.gen(function* defect() {
         const response = yield* fetchGolden("/defect");
+        const defects = yield* failureCount("defect");
 
         assert.strictEqual(response.status, 500);
-        assert.strictEqual(yield* failureCount("defect"), 1);
+        assert.strictEqual(defects, 1);
       })
     );
 
     it.effect("counts no failed work for a refusal", () =>
       Effect.gen(function* refused() {
         yield* fetchPath("/nope");
+        const defects = yield* failureCount("defect");
+        const rejections = yield* failureCount("rejected");
 
-        assert.strictEqual(yield* failureCount("defect"), 0);
-        assert.strictEqual(yield* failureCount("rejected"), 0);
+        assert.strictEqual(defects, 0);
+        assert.strictEqual(rejections, 0);
       })
     );
 
@@ -251,8 +256,9 @@ describe("the global middleware", () => {
     it.effect("gives the slot back when the request times out", () =>
       Effect.gen(function* timedOut() {
         yield* fetchGolden("/slow");
+        const active = yield* activeCount;
 
-        assert.strictEqual(yield* activeCount, 0);
+        assert.strictEqual(active, 0);
       })
     );
   });

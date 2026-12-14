@@ -14,6 +14,26 @@ const PARENT_IMPORT = {
   message: "Import across folders through the #* subpath import (ADR-0003).",
 };
 
+const TIME_AND_RANDOMNESS_READS = [
+  ["Date", "now", "Read the time through `Clock` or `DateTime` from Effect."],
+  ["Math", "random", "Read random values through `Random` from Effect."],
+  [
+    "crypto",
+    "randomUUID",
+    "Read IDs through `SecureRandom` from `effect/crypto`.",
+  ],
+  [
+    "crypto",
+    "getRandomValues",
+    "Read random bytes through `SecureRandom` from `effect/crypto`.",
+  ],
+  [
+    "crypto",
+    "randomBytes",
+    "Read random bytes through `SecureRandom` from `effect/crypto`.",
+  ],
+].map(([object, property, message]) => ({ object, property, message }));
+
 export default defineConfig({
   extends: [core, antiSlop, vitest],
   jsPlugins: [
@@ -37,6 +57,7 @@ export default defineConfig({
     "effect-tests/no-manual-effect-runtime-in-tests": "error",
     "anti-slop-effect/bounded-owned-concurrency": "error",
     "anti-slop-effect/bounded-retry": "error",
+    "anti-slop-effect/no-array-method-this-argument": "error",
     "anti-slop-effect/no-defect-swallowing": [
       "error",
       {
@@ -57,6 +78,7 @@ export default defineConfig({
     "anti-slop-effect/require-cause-when-narrowing": "error",
     "anti-slop-effect/require-operation-span": "error",
     "anti-slop-effect/resolve-dependencies-at-construction": "error",
+    "anti-slop-effect/yield-in-call-argument": "error",
     "landmines/no-fixed-sleep": "error",
     "landmines/no-flake-masking": "error",
     "landmines/no-flake-masking-timeout": ["warn", { check: "timeout" }],
@@ -107,6 +129,7 @@ export default defineConfig({
     "sort-keys": "off",
     "no-inline-comments": "off",
     "unicorn/no-array-reduce": "off",
+    "unicorn/no-array-method-this-argument": "off",
     "promise/prefer-await-to-callbacks": "off",
   },
   overrides: [
@@ -157,7 +180,9 @@ export default defineConfig({
         "anti-slop-effect/require-scoped-resource": "error",
         "effect-tests/supply-services-through-layers": "error",
         "landmines/no-test-doubles": "error",
-        "unicorn/no-array-method-this-argument": "off",
+        "anti-slop-effect/no-current-date": "error",
+        "anti-slop-effect/prefer-record-functions": "error",
+        "no-restricted-properties": ["error", ...TIME_AND_RANDOMNESS_READS],
         "no-redeclare": "off",
         "typescript/no-empty-interface": "off",
         "typescript/no-empty-object-type": "off",

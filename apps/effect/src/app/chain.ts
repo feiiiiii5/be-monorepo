@@ -1,5 +1,6 @@
 import { Layer } from "effect";
 import type { Config } from "effect";
+import { SecureRandom } from "effect/crypto";
 import type { HttpRouter } from "effect/http";
 
 import { admission } from "#server/admission.ts";
@@ -24,7 +25,10 @@ type MiddlewareLayer = Layer.Layer<
 
 export const CHAIN = [
   { layer: wideEvents, name: "wideEvents" },
-  { layer: requestId, name: "requestId" },
+  {
+    layer: Layer.provide(requestId, SecureRandom.layerWebCrypto),
+    name: "requestId",
+  },
   { layer: metrics, name: "metrics" },
   { layer: quietProbes, name: "quietProbes" },
   { layer: secureHeaders, name: "secureHeaders" },

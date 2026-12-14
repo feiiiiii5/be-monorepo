@@ -22,24 +22,27 @@ layer(withHealth(Health.make([])))("health probes", (it) => {
   it.effect("reports the startup probe as ok", () =>
     Effect.gen(function* startup() {
       const client = yield* makeClient;
+      const report = yield* client.health.startup();
 
-      assert.deepStrictEqual(yield* client.health.startup(), OK);
+      assert.deepStrictEqual(report, OK);
     })
   );
 
   it.effect("reports the liveness probe as ok", () =>
     Effect.gen(function* live() {
       const client = yield* makeClient;
+      const report = yield* client.health.live();
 
-      assert.deepStrictEqual(yield* client.health.live(), OK);
+      assert.deepStrictEqual(report, OK);
     })
   );
 
   it.effect("reports the readiness probe as ok with nothing to check", () =>
     Effect.gen(function* ready() {
       const client = yield* makeClient;
+      const report = yield* client.health.ready();
 
-      assert.deepStrictEqual(yield* client.health.ready(), OK);
+      assert.deepStrictEqual(report, OK);
     })
   );
 });
@@ -67,9 +70,11 @@ layer(
   it.effect("does not affect the other two probes", () =>
     Effect.gen(function* others() {
       const client = yield* makeClient;
+      const startup = yield* client.health.startup();
+      const live = yield* client.health.live();
 
-      assert.deepStrictEqual(yield* client.health.startup(), OK);
-      assert.deepStrictEqual(yield* client.health.live(), OK);
+      assert.deepStrictEqual(startup, OK);
+      assert.deepStrictEqual(live, OK);
     })
   );
 });

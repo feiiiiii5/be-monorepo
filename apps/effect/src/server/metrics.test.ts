@@ -134,8 +134,11 @@ describe("the failed requests counter", () => {
         yield* Metric.update(timeouts, 1);
         yield* Metric.update(defects, 1);
 
-        assert.strictEqual((yield* Metric.value(timeouts)).count, 2);
-        assert.strictEqual((yield* Metric.value(defects)).count, 1);
+        const timeoutState = yield* Metric.value(timeouts);
+        const defectState = yield* Metric.value(defects);
+
+        assert.strictEqual(timeoutState.count, 2);
+        assert.strictEqual(defectState.count, 1);
       })
     );
   });
@@ -146,7 +149,9 @@ describe("the failed requests counter", () => {
         yield* Metric.update(failedRequests, 1);
         yield* Metric.update(failedRequests, -1);
 
-        assert.strictEqual((yield* Metric.value(failedRequests)).count, 1);
+        const state = yield* Metric.value(failedRequests);
+
+        assert.strictEqual(state.count, 1);
       })
     )
   );
@@ -168,8 +173,11 @@ describe("the admission rejections counter", () => {
       Effect.gen(function* bulkheads() {
         yield* Metric.update(requests, 1);
 
-        assert.strictEqual((yield* Metric.value(requests)).count, 1);
-        assert.strictEqual((yield* Metric.value(probes)).count, 0);
+        const requestState = yield* Metric.value(requests);
+        const probeState = yield* Metric.value(probes);
+
+        assert.strictEqual(requestState.count, 1);
+        assert.strictEqual(probeState.count, 0);
       })
     );
   });

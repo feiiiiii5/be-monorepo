@@ -294,9 +294,10 @@ describe(makeBreaker, () => {
       const breaker = yield* makeBreaker(DEPENDENCY, POLICY);
 
       const result = yield* breaker.protect(Effect.succeed("charged"));
+      const status = yield* breaker.status;
 
       assert.strictEqual(result, "charged");
-      assert.strictEqual(yield* breaker.status, "closed");
+      assert.strictEqual(status, "closed");
     })
   );
 
@@ -315,11 +316,13 @@ describe(makeBreaker, () => {
           )
         );
 
+        const status = yield* breaker.status;
+
         assert.instanceOf(error, CircuitOpen);
         assert.strictEqual(error.dependency, DEPENDENCY);
         assert.strictEqual(error.retryAfterSeconds, 30);
         assert.isFalse(called);
-        assert.strictEqual(yield* breaker.status, "open");
+        assert.strictEqual(status, "open");
       })
   );
 
@@ -343,7 +346,9 @@ describe(makeBreaker, () => {
         { concurrency: 1 }
       );
 
-      assert.strictEqual(yield* breaker.status, "closed");
+      const status = yield* breaker.status;
+
+      assert.strictEqual(status, "closed");
     })
   );
 
@@ -357,7 +362,9 @@ describe(makeBreaker, () => {
         { concurrency: 1 }
       );
 
-      assert.strictEqual(yield* breaker.status, "open");
+      const status = yield* breaker.status;
+
+      assert.strictEqual(status, "open");
     })
   );
 
@@ -369,9 +376,10 @@ describe(makeBreaker, () => {
 
         yield* TestClock.adjust(COOLDOWN);
         const result = yield* breaker.protect(Effect.succeed("charged"));
+        const status = yield* breaker.status;
 
         assert.strictEqual(result, "charged");
-        assert.strictEqual(yield* breaker.status, "closed");
+        assert.strictEqual(status, "closed");
       })
   );
 
@@ -422,9 +430,11 @@ describe(makeBreaker, () => {
       yield* TestClock.adjust(COOLDOWN);
       yield* breaker.readiness.verify;
 
+      const status = yield* breaker.status;
+
       assert.strictEqual(breaker.readiness.name, "circuit:payments");
       assert.include(error.message, "payments");
-      assert.strictEqual(yield* breaker.status, "half-open");
+      assert.strictEqual(status, "half-open");
     })
   );
 });
@@ -440,11 +450,11 @@ describe(CircuitOpen, () => {
 
         const response = yield* toErrorResponse(cause);
 
+        const body = yield* bodyOf(response);
+
         assert.strictEqual(response.status, 503);
         assert.strictEqual(response.headers["retry-after"], "7");
-        assert.deepStrictEqual(yield* bodyOf(response), {
-          message: "Service Unavailable",
-        });
+        assert.deepStrictEqual(body, { message: "Service Unavailable" });
       })
   );
 });

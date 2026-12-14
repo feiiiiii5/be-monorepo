@@ -49,13 +49,12 @@ describe(withTimeout, () => {
 
       const response = yield* Fiber.join(fiber);
 
-      assert.strictEqual(response.status, 504);
-      assert.strictEqual(
-        yield* Effect.promise(async () =>
-          HttpServerResponse.toWeb(response).text()
-        ),
-        "Gateway Timeout"
+      const text = yield* Effect.promise(async () =>
+        HttpServerResponse.toWeb(response).text()
       );
+
+      assert.strictEqual(response.status, 504);
+      assert.strictEqual(text, "Gateway Timeout");
     })
   );
 
@@ -200,10 +199,10 @@ describe(OutcomeUnknown, () => {
 
       const response = yield* toErrorResponse(cause);
 
+      const body = yield* bodyOf(response);
+
       assert.strictEqual(response.status, 504);
-      assert.deepStrictEqual(yield* bodyOf(response), {
-        message: "Gateway Timeout",
-      });
+      assert.deepStrictEqual(body, { message: "Gateway Timeout" });
     })
   );
 });

@@ -26,9 +26,10 @@ layer(served, { timeout: Duration.seconds(30) })(
     it.effect("serves the liveness probe", () =>
       Effect.gen(function* live() {
         const response = yield* HttpClient.get(LIVE_PATH);
+        const body = yield* response.json;
 
         assert.strictEqual(response.status, 200);
-        assert.deepStrictEqual(yield* response.json, OK);
+        assert.deepStrictEqual(body, OK);
       })
     );
 
@@ -76,8 +77,10 @@ layer(served, { timeout: Duration.seconds(30) })(
           headers: { ...form.headers, "sec-fetch-site": "cross-site" },
         });
 
+        const rejectedText = yield* rejected.text;
+
         assert.strictEqual(rejected.status, 403);
-        assert.strictEqual(yield* rejected.text, "Forbidden");
+        assert.strictEqual(rejectedText, "Forbidden");
 
         const allowed = yield* HttpClient.post(LIVE_PATH, {
           ...form,
@@ -91,12 +94,10 @@ layer(served, { timeout: Duration.seconds(30) })(
     it.effect("answers an unknown path with a 404", () =>
       Effect.gen(function* missing() {
         const response = yield* HttpClient.get("/nothing-here");
+        const body = (yield* response.json) as { message: string };
 
         assert.strictEqual(response.status, 404);
-        assert.strictEqual(
-          ((yield* response.json) as { message: string }).message,
-          NOT_FOUND_MESSAGE
-        );
+        assert.strictEqual(body.message, NOT_FOUND_MESSAGE);
       })
     );
   }

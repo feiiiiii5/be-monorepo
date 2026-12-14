@@ -59,20 +59,27 @@ const isDisabled = (url: string) =>
 describe("the tracer-disabled layer", () => {
   it.effect("disables the tracer for the startup and liveness probes", () =>
     Effect.gen(function* probes() {
-      assert.isTrue(yield* isDisabled(STARTUP_PATH));
-      assert.isTrue(yield* isDisabled(LIVE_PATH));
+      const startup = yield* isDisabled(STARTUP_PATH);
+      const live = yield* isDisabled(LIVE_PATH);
+
+      assert.isTrue(startup);
+      assert.isTrue(live);
     })
   );
 
   it.effect("leaves the tracer on for the readiness probe", () =>
     Effect.gen(function* readiness() {
-      assert.isFalse(yield* isDisabled(READY_PATH));
+      const ready = yield* isDisabled(READY_PATH);
+
+      assert.isFalse(ready);
     })
   );
 
   it.effect("leaves the tracer on for ordinary traffic", () =>
     Effect.gen(function* ordinary() {
-      assert.isFalse(yield* isDisabled("/openapi"));
+      const openapi = yield* isDisabled("/openapi");
+
+      assert.isFalse(openapi);
     })
   );
 });

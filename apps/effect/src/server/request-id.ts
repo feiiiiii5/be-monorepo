@@ -1,4 +1,5 @@
 import { Context, Effect } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { set } from "evlog/effect";
 
@@ -13,25 +14,29 @@ export const RequestId = Context.Reference<string>(
 );
 
 export const requestId = HttpRouter.middleware(
-  (httpEffect) =>
-    HttpServerRequest.HttpServerRequest.pipe(
-      Effect.flatMap((request) => {
-        const inbound = request.headers[HEADER];
+  Effect.gen(function* makeRequestId() {
+    const random = yield* SecureRandom.SecureRandom;
 
-        return inbound !== undefined &&
-          inbound.length <= LIMIT_LENGTH &&
-          VALID_ID.test(inbound)
-          ? Effect.succeed(inbound)
-          : Effect.sync(() => globalThis.crypto.randomUUID());
-      }),
-      Effect.flatMap((id) =>
-        set({ requestId: id }).pipe(
-          Effect.andThen(httpEffect),
-          Effect.provideService(RequestId, id),
-          Effect.annotateLogs("requestId", id),
-          Effect.map(HttpServerResponse.setHeader(HEADER, id))
+    return (httpEffect) =>
+      HttpServerRequest.HttpServerRequest.pipe(
+        Effect.flatMap((request) => {
+          const inbound = request.headers[HEADER];
+
+          return inbound !== undefined &&
+            inbound.length <= LIMIT_LENGTH &&
+            VALID_ID.test(inbound)
+            ? Effect.succeed(inbound)
+            : random.uuidV4();
+        }),
+        Effect.flatMap((id) =>
+          set({ requestId: id }).pipe(
+            Effect.andThen(httpEffect),
+            Effect.provideService(RequestId, id),
+            Effect.annotateLogs("requestId", id),
+            Effect.map(HttpServerResponse.setHeader(HEADER, id))
+          )
         )
-      )
-    ),
+      );
+  }),
   { global: true }
 );
