@@ -180,6 +180,25 @@ describe("health probes over MCP", () => {
     assert.include(await response.text(), "supportedVersions");
   });
 
+  it("should return 400 when the MCP request body was already consumed", async () => {
+    const request = new Request(`${ORIGIN}${MCP_PATH}`, {
+      body: "{}",
+      headers: {
+        accept: "application/json, text/event-stream",
+        "content-type": "application/json",
+        "mcp-method": "server/discover",
+        "mcp-protocol-version": PROTOCOL_VERSION,
+        origin: ORIGIN,
+      },
+      method: "POST",
+    });
+
+    await request.arrayBuffer();
+    const response = await defaultApp.handler(request);
+
+    assert.strictEqual(response.status, 400);
+  });
+
   it("should refuse an Origin other than the Allowed Origin", async () => {
     const response = await modernPost(
       defaultApp.handler,

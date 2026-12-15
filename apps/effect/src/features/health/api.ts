@@ -29,9 +29,9 @@ export const STARTUP_PATH = PROBES.startup.path;
 export const LIVE_PATH = PROBES.live.path;
 export const READY_PATH = PROBES.ready.path;
 
-export const HEALTH_REPORT_RESPONSE = { success: HealthReport };
+const HEALTH_REPORT_RESPONSE = { success: HealthReport };
 
-export const READINESS_RESPONSE = {
+const READINESS_RESPONSE = {
   ...HEALTH_REPORT_RESPONSE,
   error: Unhealthy,
 };
