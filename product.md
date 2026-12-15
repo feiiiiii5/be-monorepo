@@ -48,7 +48,7 @@ A **coding agent** does the work for these two users. Problem: the agent must ch
 This repo has no business domain. Its business rules are the architecture rules. Each link gives the full rule.
 
 1. Features do not import each other. The Bulletproof zones are enforced. ([ADR-0004](docs/adr/0004-follow-the-default-bulletproof-boundaries.md))
-2. Each action has one contract and one handler. Each surface is a projection of the contract: HTTP today, CLI and MCP later. OpenAPI is output, never input. ([ADR-0006](docs/adr/0006-one-capability-contract-feeds-http-cli-and-mcp.md))
+2. Each action has one contract and one handler. Each surface is a projection of the contract: HTTP and read-only MCP health probes today. CLI is planned. OpenAPI is output, never input. ([ADR-0006](docs/adr/0006-one-capability-contract-feeds-http-cli-and-mcp.md))
 3. Each failure is a Refusal, an Infrastructure Fault or a Defect. Each class has its own status code range and log level. ([ADR-0007](docs/adr/0007-failures-have-three-classes.md))
 4. Outbound calls obey the resilience policy: timeouts, Outcome Unknown and Circuit Breakers. Admission Control limits the inbound requests. ([ADR-0009](docs/adr/0009-resilience-policy.md))
 5. Agent-facing responses (the `llms` pages and refusals) link to the next valid action. ([ADR-0008](docs/adr/0008-agent-facing-responses-link-to-the-next-step.md))

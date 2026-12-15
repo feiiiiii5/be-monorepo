@@ -17,3 +17,7 @@ The app follows the default Bulletproof boundaries. See [ADR-0004](../../../docs
 - **Per-request state is a `Context.Reference`, not a `Context.Service`.** The default value makes it readable without a requirement on every caller and test.
 - **A handler can set its own `Cache-Control`.** `secureHeaders` sets `no-cache` only when the response has no `Cache-Control`. The discovery routes use this to let caches keep them.
 - **Response headers are set with `Effect.map`, which runs only on success.** Every response made on purpose is a success value, so the 404, the csrf 403 and the timeout 504 all carry the headers. A true failure carries none.
+
+## MCP health probes
+
+Connect an MCP client to `/mcp` over Streamable HTTP (protocol version `2025-06-18`). The endpoint lists only `healthStartup`, `healthLive`, and `healthReady`. They take no arguments and return the same health report as the HTTP probes. If a readiness check fails, MCP returns a tool error with the readiness report; HTTP returns that report with status 503. The endpoint accepts the configured app origin.

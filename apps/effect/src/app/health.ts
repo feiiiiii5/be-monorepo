@@ -11,10 +11,6 @@ export const healthHandlers = HttpApiBuilder.group(
   Effect.fn(function* makeHealthHandlers(handlers) {
     const health = yield* Health;
 
-    return handlers.handleAll({
-      startup: () => health.startup(),
-      live: () => health.live(),
-      ready: () => health.ready(),
-    });
+    return handlers.handleAll(health);
   })
 );

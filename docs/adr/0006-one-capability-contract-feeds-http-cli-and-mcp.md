@@ -4,10 +4,10 @@ status: accepted
 
 # One capability contract feeds HTTP, CLI and MCP
 
-If `apps/effect` adds a CLI or an MCP server, each surface could get its own handlers and schemas, and the definitions of one action would drift. We decide that one schema-typed contract and one handler serve each surface.
+If HTTP, MCP, and CLI each define their own handlers and schemas, the definitions of one action can drift. One schema-typed contract and one handler serve each surface.
 
 - Each `src/features/<name>/api.ts` owns the contract of its feature: endpoints, payloads, success schemas and error schemas. It holds no handler and imports no transport code.
-- `src/app/` binds one handler to each operation, and projects the contract onto each surface (`http.ts` today, `mcp.ts` and `cli.ts` later). A projection decodes input, calls the handler and encodes the result. It adds no behaviour.
+- `src/app/` binds one handler to each operation, and projects the contract onto each surface (`http.ts` and `mcp.ts` today; CLI is planned). A projection decodes input, calls the handler and encodes the result. It adds no behaviour.
 - An action that is not in the contract is on no surface. A rule change is one change to the handler.
 - OpenAPI is output, never input. No surface reads the OpenAPI document. All surfaces read the schemas of the contract.
 

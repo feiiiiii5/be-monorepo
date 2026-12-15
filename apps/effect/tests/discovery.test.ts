@@ -4,6 +4,7 @@ import { HttpRouter, HttpServer } from "effect/http";
 
 import { DISCOVERY_LINKS } from "#app/discovery.ts";
 import { app } from "#app/http.ts";
+import { MCP_PATH } from "#app/paths.ts";
 import {
   API_CATALOG_PATH,
   LINKSET,
@@ -40,6 +41,12 @@ describe("agent discovery routes", () => {
     for (const probe of Object.values(PROBES)) {
       assert.include(text, `](${APP_ORIGIN}${probe.path})`);
     }
+  });
+
+  it("should link to the MCP endpoint in the agent guide", async () => {
+    const response = await get(LLMS_PATH);
+
+    assert.include(await response.text(), `](${APP_ORIGIN}${MCP_PATH})`);
   });
 
   it("should serve the crawl rules with a Content Signal", async () => {

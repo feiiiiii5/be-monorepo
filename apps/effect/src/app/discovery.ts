@@ -18,6 +18,7 @@ import { PREFIX, PROBES } from "#features/health/api.ts";
 import { APP_URL } from "#shared/config.ts";
 
 import { Api } from "./api.ts";
+import { MCP_PATH } from "./paths.ts";
 
 export const DISCOVERY_LINKS = linkHeader({
   catalog: API_CATALOG_PATH,
@@ -27,6 +28,11 @@ export const DISCOVERY_LINKS = linkHeader({
 });
 
 const DOCS = [
+  {
+    description: "Read-only health probes over MCP HTTP.",
+    path: MCP_PATH,
+    title: "MCP health probes",
+  },
   {
     description: "The OpenAPI 3.1 document of this API, as JSON.",
     path: OPENAPI_PATH,
