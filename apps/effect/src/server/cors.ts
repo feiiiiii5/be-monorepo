@@ -2,9 +2,9 @@ import { Effect, Layer } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http";
 
 import { ALLOWED_ORIGIN } from "./origin.ts";
-import { pathOf } from "./probes.ts";
+import type { RouteMatch } from "./route-match.ts";
 
-export const cors = (mcpPath: string) =>
+export const cors = (matchesMcp: RouteMatch) =>
   Layer.unwrap(
     Effect.map(ALLOWED_ORIGIN, (origin) => {
       const defaults = {
@@ -31,7 +31,7 @@ export const cors = (mcpPath: string) =>
       return HttpRouter.middleware(
         (effect) =>
           Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-            pathOf(request.url) === mcpPath ? mcp(effect) : http(effect)
+            matchesMcp(request.url) ? mcp(effect) : http(effect)
           ),
         { global: true }
       );

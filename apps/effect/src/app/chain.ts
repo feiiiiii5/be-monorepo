@@ -12,6 +12,7 @@ import { links } from "#server/links.ts";
 import { metrics } from "#server/metrics.ts";
 import { notFound } from "#server/not-found.ts";
 import { requestId } from "#server/request-id.ts";
+import { matchStaticRoute } from "#server/route-match.ts";
 import { secureHeaders } from "#server/secure-headers.ts";
 import { timeout } from "#server/timeout.ts";
 import { timing } from "#server/timing.ts";
@@ -26,6 +27,8 @@ type MiddlewareLayer = Layer.Layer<
   HttpRouter.HttpRouter
 >;
 
+const matchesMcp = matchStaticRoute(MCP_PATH);
+
 export const CHAIN = [
   { layer: wideEvents, name: "wideEvents" },
   {
@@ -36,12 +39,12 @@ export const CHAIN = [
   { layer: quietProbes, name: "quietProbes" },
   { layer: secureHeaders, name: "secureHeaders" },
   { layer: links(DISCOVERY_LINKS), name: "links" },
-  { layer: cors(MCP_PATH), name: "cors" },
+  { layer: cors(matchesMcp), name: "cors" },
   { layer: admission(isProbePath), name: "admission" },
   { layer: timing, name: "timing" },
   { layer: timeout, name: "timeout" },
   { layer: language, name: "language" },
-  { layer: csrf(MCP_PATH), name: "csrf" },
+  { layer: csrf(matchesMcp), name: "csrf" },
   { layer: onError, name: "onError" },
   { layer: notFound, name: "notFound" },
 ] as const satisfies readonly {

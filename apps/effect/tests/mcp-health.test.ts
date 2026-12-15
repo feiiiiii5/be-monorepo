@@ -288,6 +288,45 @@ describe("health probes over MCP", () => {
     assert.strictEqual(ended.status, 204);
   });
 
+  it("should apply MCP policy to the trailing-slash endpoint", async () => {
+    const endpoint = new URL(`${MCP_PATH}/`, ORIGIN);
+
+    const preflight = await defaultApp.handler(
+      new Request(endpoint, {
+        method: "OPTIONS",
+        headers: {
+          "access-control-request-headers": "mcp-protocol-version",
+          "access-control-request-method": "DELETE",
+          origin: ORIGIN,
+        },
+      })
+    );
+
+    assert.match(
+      preflight.headers.get("access-control-allow-headers") ?? "",
+      /mcp-protocol-version/iu
+    );
+
+    const started = await initialize(defaultApp.handler);
+    const session = started.headers.get("mcp-session-id");
+
+    assert.isNotNull(session);
+
+    await started.text();
+
+    const ended = await defaultApp.handler(
+      new Request(endpoint, {
+        method: "DELETE",
+        headers: {
+          "mcp-protocol-version": PROTOCOL_VERSION,
+          "mcp-session-id": session ?? "",
+        },
+      })
+    );
+
+    assert.strictEqual(ended.status, 204);
+  });
+
   it("should list one read-only tool for each health operation", async () => {
     const call = await connect(defaultApp.handler);
     const { tools } = await call<ListResult>("tools/list", {});

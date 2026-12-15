@@ -2,7 +2,7 @@ import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { ALLOWED_ORIGIN } from "./origin.ts";
-import { pathOf } from "./probes.ts";
+import type { RouteMatch } from "./route-match.ts";
 
 const SAFE_METHOD = /^(?:GET|HEAD|OPTIONS)$/u;
 
@@ -45,13 +45,13 @@ const isBodyless = (headers: CsrfRequest["headers"]): boolean =>
 
 const isNativeMcpCleanup = (
   request: CsrfRequest & { readonly url: string },
-  mcpPath: string
+  matchesMcp: RouteMatch
 ): boolean => {
   const { headers, method, url } = request;
 
   return (
     method === "DELETE" &&
-    pathOf(url) === mcpPath &&
+    matchesMcp(url) &&
     headers.origin === undefined &&
     headers["sec-fetch-site"] === undefined &&
     isBodyless(headers) &&
@@ -60,7 +60,7 @@ const isNativeMcpCleanup = (
   );
 };
 
-export const csrf = (mcpPath: string) =>
+export const csrf = (matchesMcp: RouteMatch) =>
   Layer.unwrap(
     Effect.map(ALLOWED_ORIGIN, (allowedOrigin) =>
       HttpRouter.middleware(
@@ -68,7 +68,7 @@ export const csrf = (mcpPath: string) =>
           Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
             const blocked =
               isCrossSiteFormPost(request, allowedOrigin) &&
-              !isNativeMcpCleanup(request, mcpPath);
+              !isNativeMcpCleanup(request, matchesMcp);
 
             return blocked ? Effect.succeed(FORBIDDEN) : httpEffect;
           }),
