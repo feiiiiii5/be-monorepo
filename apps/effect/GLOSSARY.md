@@ -44,6 +44,8 @@ The Effect v4 HTTP API app. It answers three health probes, serves its own OpenA
 
 ### Security
 
+**Security Contact**: The address to which a person reports a vulnerability in one deployed service, with the date after which nobody must trust it. The operator sets it in config, and the app publishes it at `/.well-known/security.txt` (RFC 9116). It has no default. _Avoid_: support contact, maintainer
+
 **Allowed Origin**: The one origin this app trusts, derived from `APP_URL` by taking its origin — scheme, host and port, with no trailing slash, because that is what a browser puts in `Origin`. Two policies read it and neither owns it: CORS decides who may read a response, CSRF decides whose state-changing request is honoured. See [`apps/effect/docs/adr/0003`](./docs/adr/0003-cors-and-csrf-stay-separate-layers.md) for why those two stay separate. _Avoid_: allowed host, app url, base url
 
 ### Failures

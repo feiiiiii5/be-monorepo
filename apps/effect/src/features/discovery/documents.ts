@@ -1,3 +1,5 @@
+import type { SecurityContact } from "#shared/config.ts";
+
 import type { Linkset } from "./api.ts";
 import { MARKDOWN } from "./api.ts";
 
@@ -213,4 +215,16 @@ export const robotsTxt = (rules: RobotsRules): string =>
     "Content-Signal: search=yes, ai-input=yes, ai-train=no",
     ...rules.disallow.map((path) => `Disallow: ${path}`),
     "Allow: /",
+  ].join("\n")}\n`;
+
+export const securityTxt = (
+  base: URL,
+  path: string,
+  security: SecurityContact
+): string =>
+  `${[
+    `Contact: ${security.contact}`,
+    `Expires: ${security.expires.toISOString()}`,
+    `Canonical: ${absoluteUrl(base, path)}`,
+    ...(security.policy === undefined ? [] : [`Policy: ${security.policy}`]),
   ].join("\n")}\n`;

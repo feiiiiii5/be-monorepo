@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
 
 import { assert, describe, it } from "@effect/vitest";
-import { Cause, ConfigProvider, Effect, Exit, Redacted } from "effect";
+import { Cause, ConfigProvider, Effect, Exit, Option, Redacted } from "effect";
 
 import {
   MAX_IN_FLIGHT_PROBES,
@@ -9,6 +9,7 @@ import {
   OTEL_EXPORTER_OTLP_ENDPOINT,
   OTEL_EXPORTER_OTLP_HEADERS,
   readAll,
+  SECURITY_CONTACT,
 } from "./config.ts";
 import { toHeaderRecord } from "./otlp-headers.ts";
 
@@ -109,3 +110,46 @@ describe("the OTLP headers config", () => {
     })
   );
 });
+
+describe("the security contact config", () => {
+  it.effect("should be absent when no contact is set", () =>
+    Effect.gen(function* notSet() {
+      const { security } = yield* readSecurity({ SECURITY_CONTACT: "" });
+
+      assert.isTrue(Option.isNone(security));
+    })
+  );
+
+  it.effect("should name SECURITY_EXPIRES when a contact has no expiry", () =>
+    Effect.gen(function* noExpiry() {
+      const exit = yield* Effect.exit(
+        readSecurity({ SECURITY_CONTACT: "mailto:security@example.com" })
+      );
+
+      assert.include(failureMessages(exit).join("\n"), "SECURITY_EXPIRES");
+    })
+  );
+
+  it.effect.each([
+    { SECURITY_CONTACT: "security@example.com" },
+    { SECURITY_CONTACT: "http://example.com/report" },
+    { SECURITY_CONTACT: "mailto:a@example.com\nContact: mailto:b@example.com" },
+    { SECURITY_EXPIRES: "soon" },
+    { SECURITY_POLICY: "http://example.com/policy" },
+  ])("should refuse %j", (wrong) =>
+    Effect.gen(function* refused() {
+      const exit = yield* Effect.exit(
+        readSecurity({
+          SECURITY_CONTACT: "mailto:security@example.com",
+          SECURITY_EXPIRES: "2027-06-30T00:00:00Z",
+          ...wrong,
+        })
+      );
+
+      assert.lengthOf(failureMessages(exit), 1);
+    })
+  );
+});
+
+const readSecurity = (env: Record<string, string>) =>
+  readAll({ security: SECURITY_CONTACT }).pipe(withEnv(env));

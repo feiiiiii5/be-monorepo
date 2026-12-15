@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { HttpApiBuilder, HttpApiSchema, OpenApi } from "effect/http-api";
 
 import {
@@ -6,6 +6,7 @@ import {
   LLMS_PATH,
   OPENAPI_PATH,
   REFERENCE_PATH,
+  SECURITY_TXT_PATH,
 } from "#features/discovery/api.ts";
 import {
   apiCatalog,
@@ -13,9 +14,11 @@ import {
   linkHeader,
   llmsTxt,
   robotsTxt,
+  securityTxt,
 } from "#features/discovery/documents.ts";
+import { NoSecurityContact } from "#features/discovery/schema.ts";
 import { PREFIX, PROBES } from "#features/health/api.ts";
-import { APP_URL } from "#shared/config.ts";
+import { APP_URL, readAll, SECURITY_CONTACT } from "#shared/config.ts";
 
 import { Api } from "./api.ts";
 
@@ -54,7 +57,10 @@ export const discoveryHandlers = HttpApiBuilder.group(
   Api,
   "discovery",
   Effect.fn(function* makeDiscoveryHandlers(handlers) {
-    const base = yield* APP_URL;
+    const { base, security } = yield* readAll({
+      base: APP_URL,
+      security: SECURITY_CONTACT,
+    });
 
     const guide = cached(llmsTxt(OpenApi.fromApi(Api), base, DOCS));
 
@@ -71,10 +77,24 @@ export const discoveryHandlers = HttpApiBuilder.group(
       })
     );
 
+    const securityContact = Option.match(security, {
+      onNone: () =>
+        Effect.fail(
+          new NoSecurityContact({
+            fix: "Ask the operator of this service where to report a vulnerability.",
+            location: SECURITY_TXT_PATH,
+            message: "This service publishes no security contact",
+          })
+        ),
+      onSome: (contact) =>
+        Effect.succeed(cached(securityTxt(base, SECURITY_TXT_PATH, contact))),
+    });
+
     return handlers.handleAll({
       apiCatalog: () => Effect.succeed(catalog),
       llms: () => Effect.succeed(guide),
       robots: () => Effect.succeed(robots),
+      securityTxt: () => securityContact,
     });
   })
 );

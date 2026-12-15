@@ -1,6 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 
+import { SecurityUri } from "#shared/config.ts";
+
 import type { Contract } from "./documents.ts";
 import {
   apiCatalog,
@@ -8,6 +10,7 @@ import {
   llmsTxt,
   operationsOf,
   robotsTxt,
+  securityTxt,
   TRAINING_CRAWLERS,
 } from "./documents.ts";
 
@@ -190,6 +193,31 @@ describe(robotsTxt, () => {
     const text = robotsTxt({ disallow: ["/health/"], guide: "/llms.txt" });
 
     assert.include(text, "Disallow: /health/\nAllow: /\n");
+  });
+});
+
+describe(securityTxt, () => {
+  it("should write the contact, the expiry and the canonical URL of RFC 9116", () => {
+    const text = securityTxt(BASE, "/.well-known/security.txt", {
+      contact: SecurityUri.make("mailto:security@example.com"),
+      expires: new Date("2027-06-30T00:00:00Z"),
+      policy: undefined,
+    });
+
+    assert.strictEqual(
+      text,
+      "Contact: mailto:security@example.com\nExpires: 2027-06-30T00:00:00.000Z\nCanonical: https://api.example.com/.well-known/security.txt\n"
+    );
+  });
+
+  it("should link the disclosure policy when there is one", () => {
+    const text = securityTxt(BASE, "/.well-known/security.txt", {
+      contact: SecurityUri.make("mailto:security@example.com"),
+      expires: new Date("2027-06-30T00:00:00Z"),
+      policy: SecurityUri.make("https://example.com/policy"),
+    });
+
+    assert.include(text, "\nPolicy: https://example.com/policy\n");
   });
 });
 

@@ -6,9 +6,12 @@ import {
   OpenApi,
 } from "effect/http-api";
 
+import { NoSecurityContact } from "./schema.ts";
+
 export const LLMS_PATH = "/llms.txt";
 export const ROBOTS_PATH = "/robots.txt";
 export const API_CATALOG_PATH = "/.well-known/api-catalog";
+export const SECURITY_TXT_PATH = "/.well-known/security.txt";
 export const OPENAPI_PATH = "/openapi";
 export const REFERENCE_PATH = "/openapi/docs";
 
@@ -26,6 +29,13 @@ const Markdown = HttpApiSchema.WithHeaders(
 
 const PlainText = HttpApiSchema.WithHeaders(
   Schema.String.pipe(HttpApiSchema.asText()),
+  CacheHeaders
+);
+
+const SecurityTxt = HttpApiSchema.WithHeaders(
+  Schema.String.pipe(
+    HttpApiSchema.asText({ contentType: "text/plain; charset=utf-8" })
+  ),
   CacheHeaders
 );
 
@@ -85,6 +95,18 @@ export class DiscoveryApiGroup extends HttpApiGroup.make("discovery")
         description:
           "The links to the OpenAPI document, the reference page, the agent guide and the status of this API (RFC 9727).",
         summary: "API catalog",
+      })
+    )
+  )
+  .add(
+    HttpApiEndpoint.get("securityTxt", SECURITY_TXT_PATH, {
+      error: NoSecurityContact,
+      success: SecurityTxt,
+    }).annotateMerge(
+      OpenApi.annotations({
+        description:
+          "Tells where to report a vulnerability in this service (RFC 9116). A 404 means: the operator published no contact.",
+        summary: "Security contact",
       })
     )
   ) {}
