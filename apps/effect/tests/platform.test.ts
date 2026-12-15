@@ -1,10 +1,13 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
 import { ConfigProvider, Duration, Effect, Layer } from "effect";
+import { McpProtocol } from "effect/ai";
 import { HttpBody, HttpClient, HttpRouter } from "effect/http";
 
 import { app } from "#app/http.ts";
+import { MCP_PATH } from "#app/paths.ts";
 import { LIVE_PATH } from "#features/health/api.ts";
+import { MCP_MAX_BODY } from "#server/mcp-body-limit.ts";
 import { NOT_FOUND_MESSAGE } from "#server/not-found.ts";
 
 const ALLOWED_ORIGIN = "https://effect.be-monorepo.localhost";
@@ -88,6 +91,75 @@ layer(served, { timeout: Duration.seconds(30) })(
         });
 
         assert.notStrictEqual(allowed.status, 403);
+      })
+    );
+
+    it.effect(
+      "allows MCP protocol headers on the Node preflight only for the MCP path",
+      () =>
+        Effect.gen(function* preflight() {
+          const headers = {
+            "access-control-request-headers":
+              "mcp-method, mcp-name, mcp-protocol-version",
+            "access-control-request-method": "POST",
+            origin: ALLOWED_ORIGIN,
+          };
+
+          const mcp = yield* HttpClient.options(`${MCP_PATH}/?source=browser`, {
+            headers,
+          });
+
+          const probe = yield* HttpClient.options(LIVE_PATH, { headers });
+
+          assert.strictEqual(
+            mcp.headers["access-control-allow-origin"],
+            ALLOWED_ORIGIN
+          );
+          assert.match(
+            mcp.headers["access-control-allow-headers"] ?? "",
+            /mcp-method/iu
+          );
+          assert.notMatch(
+            probe.headers["access-control-allow-headers"] ?? "",
+            /mcp-method/iu
+          );
+        })
+    );
+
+    it.effect("applies the MCP request body limit on Node", () =>
+      Effect.gen(function* boundedBody() {
+        const version = McpProtocol.v2026_07_28.protocolVersion;
+
+        const discovery = JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "server/discover",
+          params: {
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": version,
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        });
+
+        const send = (body: string) =>
+          HttpClient.post(MCP_PATH, {
+            body: HttpBody.text(body, "application/json"),
+            headers: {
+              accept: "application/json, text/event-stream",
+              "mcp-method": "server/discover",
+              "mcp-protocol-version": version,
+              origin: ALLOWED_ORIGIN,
+            },
+          });
+
+        const atLimit = discovery.padEnd(Number(MCP_MAX_BODY));
+        const accepted = yield* send(atLimit);
+        const refused = yield* send(`${atLimit} `);
+
+        assert.strictEqual(accepted.status, 200);
+        assert.strictEqual(refused.status, 413);
+        assert.isUndefined(refused.headers["mcp-session-id"]);
       })
     );
 

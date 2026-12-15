@@ -3,11 +3,7 @@ import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import type { HttpApiEndpoint } from "effect/http-api";
 import { OpenApi } from "effect/http-api";
 
-import {
-  HEALTH_REPORT_RESPONSE,
-  HealthApiGroup,
-  READINESS_RESPONSE,
-} from "#features/health/api.ts";
+import { HEALTH_OPERATIONS, HealthApiGroup } from "#features/health/api.ts";
 import { Health } from "#features/health/service.ts";
 import { ALLOWED_ORIGIN } from "#server/origin.ts";
 
@@ -15,22 +11,23 @@ import { MCP_PATH } from "./paths.ts";
 
 const probeTool = <
   const Name extends string,
-  Failure extends Schema.Constraint,
->(
-  endpoint: Pick<HttpApiEndpoint.Top, "annotations"> & {
+  Success extends Schema.Top,
+  Failure extends Schema.Top = never,
+>(operation: {
+  readonly endpoint: Pick<HttpApiEndpoint.Top, "annotations"> & {
     readonly identifier: Name;
-  },
-  failure: Failure
-) =>
+  };
+  readonly response: { readonly success: Success; readonly error?: Failure };
+}) =>
   Tool.make(
-    `${HealthApiGroup.identifier}${String.capitalize(endpoint.identifier)}`,
+    `${HealthApiGroup.identifier}${String.capitalize(operation.endpoint.identifier)}`,
     {
       description: Context.getOrUndefined(
-        endpoint.annotations,
+        operation.endpoint.annotations,
         OpenApi.Description
       ),
-      success: HEALTH_REPORT_RESPONSE.success,
-      failure,
+      success: operation.response.success,
+      failure: operation.response.error ?? Schema.Never,
     }
   )
     .annotate(Tool.Readonly, true)
@@ -40,19 +37,18 @@ const probeTool = <
 
 const { endpoints } = HealthApiGroup;
 
-const healthTools = Toolkit.make(
-  probeTool(endpoints.startup, Schema.Never),
-  probeTool(endpoints.live, Schema.Never),
-  probeTool(endpoints.ready, READINESS_RESPONSE.error)
-);
+const startup = probeTool(HEALTH_OPERATIONS.startup);
+const live = probeTool(HEALTH_OPERATIONS.live);
+const ready = probeTool(HEALTH_OPERATIONS.ready);
+const healthTools = Toolkit.make(startup, live, ready);
 
 const registrations = McpServer.toolkit(healthTools).pipe(
   Layer.provide(
     healthTools.toLayer(
-      Effect.map(Health, (health) => ({
-        healthStartup: health.startup,
-        healthLive: health.live,
-        healthReady: health.ready,
+      Effect.map(Health, (handlers) => ({
+        [startup.name]: handlers[endpoints.startup.identifier],
+        [live.name]: handlers[endpoints.live.identifier],
+        [ready.name]: handlers[endpoints.ready.identifier],
       }))
     )
   )
@@ -60,12 +56,11 @@ const registrations = McpServer.toolkit(healthTools).pipe(
 
 export const mcpHealth = Layer.unwrap(
   Effect.map(ALLOWED_ORIGIN, (origin) =>
-    McpServer.layerHttp({
+    McpServer.layerHttpRequestScoped({
       name: "Effect health probes",
       version: "1.0.0",
       path: MCP_PATH,
-      allowSessionTermination: true,
-      protocols: [McpProtocol.v2025_06_18],
+      protocols: [McpProtocol.v2026_07_28],
       allowedOrigins: [origin],
       registrations,
     })

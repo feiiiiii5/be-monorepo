@@ -29,7 +29,7 @@ export const DISCOVERY_LINKS = linkHeader({
 
 const DOCS = [
   {
-    description: "Read-only health probes over MCP HTTP.",
+    description: "The read-only Health Probe tools over MCP HTTP.",
     path: MCP_PATH,
     title: "MCP health probes",
   },

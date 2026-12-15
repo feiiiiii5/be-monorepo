@@ -34,6 +34,8 @@ The Effect v4 HTTP API app. It answers three health probes, serves its own OpenA
 
 ### Discovery
 
+**MCP Health Surface**: The read-only tools at `/mcp` that use the Health contract and handlers. The Agent Guide lists the Surface as a transport link. _Avoid_: MCP API clone, MCP endpoint catalog
+
 **Agent Guide**: The Markdown page at `/llms.txt` (llmstxt.org) that tells an agent what this API is, which operations it has and which actions come next. It is made from the `HttpApi` contract at startup, so it cannot name an operation that the contract does not have. See [ADR-0008](../../docs/adr/0008-agent-facing-responses-link-to-the-next-step.md). _Avoid_: llms page, AI docs
 
 **API Catalog**: The RFC 9727 linkset at `/.well-known/api-catalog` that links the OpenAPI document, the reference page, the Agent Guide and the Readiness Probe. _Avoid_: service registry, manifest
@@ -60,7 +62,7 @@ The three failure classes. See [ADR-0007](../../docs/adr/0007-failures-have-thre
 
 ### Server
 
-**Middleware Chain**: The fourteen global middleware this app wraps its router in, declared as one ordered tuple in `src/app/chain.ts` and folded once. The order is the whole of what it is: registration order is nesting order, and nesting decides what a response that never reaches the router carries out — a cors preflight leaves with no timings, a csrf 403 leaves with everything. Stated once because the count in prose drifted when it was not. _Avoid_: middleware stack, pipeline, the middlewares
+**Middleware Chain**: The ordered set of global middleware this app wraps its router in, declared as one ordered tuple in `src/app/chain.ts` and folded once. The order is the whole of what it is: registration order is nesting order, and nesting decides what a response that never reaches the router carries out — a cors preflight leaves with no timings, a csrf 403 leaves with everything. Stated once because the count in prose drifted when it was not. _Avoid_: middleware stack, pipeline, the middlewares
 
 **Admission Control**: The limit on the number of requests in flight. A request takes one slot when it arrives and gives it back when its handler ends. When no slot is free, the app sheds the request. See [ADR-0009](../../docs/adr/0009-resilience-policy.md#admission-control-bulkheads-and-backpressure). _Avoid_: rate limiting, throttling
 

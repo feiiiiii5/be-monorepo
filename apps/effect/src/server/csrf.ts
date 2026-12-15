@@ -2,7 +2,6 @@ import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { ALLOWED_ORIGIN } from "./origin.ts";
-import type { RouteMatch } from "./route-match.ts";
 
 const SAFE_METHOD = /^(?:GET|HEAD|OPTIONS)$/u;
 
@@ -38,41 +37,16 @@ export const isCrossSiteFormPost = (
   return request.headers.origin !== allowedOrigin;
 };
 
-const isBodyless = (headers: CsrfRequest["headers"]): boolean =>
-  headers["content-type"] === undefined &&
-  (headers["content-length"] ?? "0") === "0" &&
-  headers["transfer-encoding"] === undefined;
-
-const isNativeMcpCleanup = (
-  request: CsrfRequest & { readonly url: string },
-  matchesMcp: RouteMatch
-): boolean => {
-  const { headers, method, url } = request;
-
-  return (
-    method === "DELETE" &&
-    matchesMcp(url) &&
-    headers.origin === undefined &&
-    headers["sec-fetch-site"] === undefined &&
-    isBodyless(headers) &&
-    (headers["mcp-session-id"] ?? "") !== "" &&
-    (headers["mcp-protocol-version"] ?? "") !== ""
-  );
-};
-
-export const csrf = (matchesMcp: RouteMatch) =>
-  Layer.unwrap(
-    Effect.map(ALLOWED_ORIGIN, (allowedOrigin) =>
-      HttpRouter.middleware(
-        (httpEffect) =>
-          Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
-            const blocked =
-              isCrossSiteFormPost(request, allowedOrigin) &&
-              !isNativeMcpCleanup(request, matchesMcp);
-
-            return blocked ? Effect.succeed(FORBIDDEN) : httpEffect;
-          }),
-        { global: true }
-      )
+export const csrf = Layer.unwrap(
+  Effect.map(ALLOWED_ORIGIN, (allowedOrigin) =>
+    HttpRouter.middleware(
+      (httpEffect) =>
+        Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+          isCrossSiteFormPost(request, allowedOrigin)
+            ? Effect.succeed(FORBIDDEN)
+            : httpEffect
+        ),
+      { global: true }
     )
-  );
+  )
+);

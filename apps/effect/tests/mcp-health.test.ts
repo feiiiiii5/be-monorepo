@@ -1,5 +1,6 @@
 import { afterAll, assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Context, Effect, Layer, String } from "effect";
+import { ConfigProvider, Context, Effect, Layer } from "effect";
+import { McpProtocol } from "effect/ai";
 import { HttpRouter, HttpServer } from "effect/http";
 import { OpenApi } from "effect/http-api";
 
@@ -9,7 +10,13 @@ import { HealthApiGroup, PROBES } from "#features/health/api.ts";
 import { Health } from "#features/health/service.ts";
 
 const ORIGIN = "https://effect.be-monorepo.localhost";
-const PROTOCOL_VERSION = "2025-06-18";
+const PROTOCOL_VERSION = McpProtocol.v2026_07_28.protocolVersion;
+
+const TOOL_NAMES = {
+  startup: "healthStartup",
+  live: "healthLive",
+  ready: "healthReady",
+} as const;
 
 interface ListResult {
   readonly tools: readonly {
@@ -74,52 +81,50 @@ const post = async (
   );
 };
 
-const initialize = async (handle: Handle, origin?: string) =>
-  post(handle, origin, {
-    jsonrpc: "2.0",
-    id: 1,
-    method: "initialize",
-    params: {
-      protocolVersion: PROTOCOL_VERSION,
-      capabilities: {},
-      clientInfo: { name: "health-test", version: "1.0.0" },
-    },
+const modernPost = async (
+  handle: Handle,
+  origin: string | undefined,
+  id: number,
+  method: string,
+  params: JsonRpcParam & { readonly name?: string }
+) => {
+  const headers = new Headers({
+    "mcp-method": method,
+    "mcp-protocol-version": PROTOCOL_VERSION,
   });
 
-const connect = async (handle: Handle) => {
-  const response = await initialize(handle, ORIGIN);
-
-  assert.strictEqual(response.status, 200);
-
-  await response.text();
-
-  const headers = new Headers({ "mcp-protocol-version": PROTOCOL_VERSION });
-  const session = response.headers.get("mcp-session-id");
-
-  if (session !== null) {
-    headers.set("mcp-session-id", session);
+  if (params.name !== undefined) {
+    headers.set("mcp-name", params.name);
   }
 
-  const ready = await post(
+  return post(
     handle,
-    ORIGIN,
-    { jsonrpc: "2.0", method: "notifications/initialized" },
+    origin,
+    {
+      jsonrpc: "2.0",
+      id,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    },
     headers
   );
+};
 
-  assert.strictEqual(ready.status, 202);
+const connect = (handle: Handle) => {
+  let id = 0;
 
-  let id = 1;
-
-  return async <A>(method: string, params: JsonRpcParam): Promise<A> => {
+  return async <A>(
+    method: string,
+    params: JsonRpcParam & { readonly name?: string }
+  ): Promise<A> => {
     id += 1;
-
-    const result = await post(
-      handle,
-      ORIGIN,
-      { jsonrpc: "2.0", id, method, params },
-      headers
-    );
+    const result = await modernPost(handle, ORIGIN, id, method, params);
 
     assert.strictEqual(result.status, 200);
 
@@ -159,38 +164,32 @@ describe("health probes over MCP", () => {
     await Promise.all([defaultApp.dispose(), failingApp.dispose()]);
   });
 
-  it("should initialize through the app and its middleware", async () => {
-    const response = await initialize(defaultApp.handler, ORIGIN);
+  it("should discover the read-only surface without a session", async () => {
+    const response = await modernPost(
+      defaultApp.handler,
+      ORIGIN,
+      1,
+      "server/discover",
+      {}
+    );
 
     assert.strictEqual(response.status, 200);
+    assert.isNull(response.headers.get("mcp-session-id"));
     assert.isNotNull(response.headers.get("x-request-id"));
     assert.isNotNull(response.headers.get("link"));
-    assert.include(await response.text(), "protocolVersion");
+    assert.include(await response.text(), "supportedVersions");
   });
 
-  it("should refuse an Origin other than the configured app Origin", async () => {
-    const response = await initialize(
+  it("should refuse an Origin other than the Allowed Origin", async () => {
+    const response = await modernPost(
       defaultApp.handler,
-      "https://other.example"
+      "https://other.example",
+      1,
+      "server/discover",
+      {}
     );
 
     assert.strictEqual(response.status, 403);
-  });
-
-  it("should expose the MCP session ID to a browser at the app origin", async () => {
-    const response = await initialize(defaultApp.handler, ORIGIN);
-
-    assert.strictEqual(
-      response.headers.get("access-control-allow-origin"),
-      ORIGIN
-    );
-    assert.match(
-      response.headers.get("access-control-expose-headers") ?? "",
-      /mcp-session-id/iu
-    );
-    assert.isNotNull(response.headers.get("mcp-session-id"));
-
-    await response.text();
   });
 
   it("should allow MCP request headers in the browser preflight", async () => {
@@ -199,8 +198,8 @@ describe("health probes over MCP", () => {
         method: "OPTIONS",
         headers: {
           "access-control-request-headers":
-            "content-type, mcp-session-id, mcp-protocol-version",
-          "access-control-request-method": "DELETE",
+            "content-type, mcp-method, mcp-name, mcp-protocol-version",
+          "access-control-request-method": "POST",
           origin: ORIGIN,
         },
       })
@@ -212,9 +211,11 @@ describe("health probes over MCP", () => {
       response.headers.get("access-control-allow-origin"),
       ORIGIN
     );
-    assert.match(allowed, /mcp-session-id/iu);
+    assert.match(allowed, /mcp-method/iu);
+    assert.match(allowed, /mcp-name/iu);
+    assert.notMatch(allowed, /mcp-session-id/iu);
     assert.match(allowed, /mcp-protocol-version/iu);
-    assert.match(
+    assert.notMatch(
       response.headers.get("access-control-allow-methods") ?? "",
       /delete/iu
     );
@@ -245,99 +246,28 @@ describe("health probes over MCP", () => {
     );
   });
 
-  it("should let the client release its own MCP session", async () => {
-    const started = await initialize(defaultApp.handler, ORIGIN);
-    const session = started.headers.get("mcp-session-id");
-
-    assert.isNotNull(session);
-
-    await started.text();
-
-    const ended = await defaultApp.handler(
+  it("should not expose a session termination method", async () => {
+    const response = await defaultApp.handler(
       new Request(`${ORIGIN}${MCP_PATH}`, {
         method: "DELETE",
-        headers: {
-          "mcp-protocol-version": PROTOCOL_VERSION,
-          "mcp-session-id": session ?? "",
-          origin: ORIGIN,
-        },
+        headers: { origin: ORIGIN },
       })
     );
 
-    assert.strictEqual(ended.status, 204);
-  });
-
-  it("should release the session of a native MCP client", async () => {
-    const started = await initialize(defaultApp.handler);
-    const session = started.headers.get("mcp-session-id");
-
-    assert.isNotNull(session);
-
-    await started.text();
-
-    const ended = await defaultApp.handler(
-      new Request(`${ORIGIN}${MCP_PATH}`, {
-        method: "DELETE",
-        headers: {
-          "mcp-protocol-version": PROTOCOL_VERSION,
-          "mcp-session-id": session ?? "",
-        },
-      })
-    );
-
-    assert.strictEqual(ended.status, 204);
-  });
-
-  it("should apply MCP policy to the trailing-slash endpoint", async () => {
-    const endpoint = new URL(`${MCP_PATH}/`, ORIGIN);
-
-    const preflight = await defaultApp.handler(
-      new Request(endpoint, {
-        method: "OPTIONS",
-        headers: {
-          "access-control-request-headers": "mcp-protocol-version",
-          "access-control-request-method": "DELETE",
-          origin: ORIGIN,
-        },
-      })
-    );
-
-    assert.match(
-      preflight.headers.get("access-control-allow-headers") ?? "",
-      /mcp-protocol-version/iu
-    );
-
-    const started = await initialize(defaultApp.handler);
-    const session = started.headers.get("mcp-session-id");
-
-    assert.isNotNull(session);
-
-    await started.text();
-
-    const ended = await defaultApp.handler(
-      new Request(endpoint, {
-        method: "DELETE",
-        headers: {
-          "mcp-protocol-version": PROTOCOL_VERSION,
-          "mcp-session-id": session ?? "",
-        },
-      })
-    );
-
-    assert.strictEqual(ended.status, 204);
+    assert.strictEqual(response.status, 405);
+    assert.strictEqual(response.headers.get("allow"), "POST");
   });
 
   it("should list one read-only tool for each health operation", async () => {
-    const call = await connect(defaultApp.handler);
+    const call = connect(defaultApp.handler);
     const { tools } = await call<ListResult>("tools/list", {});
 
     const expected = Object.values(HealthApiGroup.endpoints).map(
       (operation) => ({
-        description: Context.getOrUndefined(
-          operation.annotations,
-          OpenApi.Description
-        ),
-        name: `health${String.capitalize(operation.identifier)}`,
+        description:
+          Context.getOrUndefined(operation.annotations, OpenApi.Description) ??
+          "",
+        name: TOOL_NAMES[operation.identifier],
       })
     );
 
@@ -361,16 +291,17 @@ describe("health probes over MCP", () => {
     }
   });
 
-  it.each(Object.entries(PROBES))(
+  it.each(["startup", "live", "ready"] as const)(
     "should return the same Health Report over HTTP and MCP for %s",
-    async (name, probe) => {
-      const call = await connect(defaultApp.handler);
+    async (name) => {
+      const probe = PROBES[name];
+      const call = connect(defaultApp.handler);
 
       const response = await defaultApp.handler(
         new Request(`${ORIGIN}${probe.path}`)
       );
 
-      const tool = `health${String.capitalize(name)}`;
+      const tool = TOOL_NAMES[name];
 
       const result = await call<CallResult>("tools/call", {
         name: tool,
@@ -384,7 +315,7 @@ describe("health probes over MCP", () => {
   );
 
   it("should return the encoded Unhealthy report without its cause", async () => {
-    const call = await connect(failingApp.handler);
+    const call = connect(failingApp.handler);
 
     const response = await failingApp.handler(
       new Request(`${ORIGIN}${PROBES.ready.path}`)
@@ -398,7 +329,7 @@ describe("health probes over MCP", () => {
     assert.strictEqual(response.status, 503);
     assert.isTrue(result.isError);
     assert.deepStrictEqual(
-      JSON.parse(result.content[0]?.text ?? "null"),
+      result.structuredContent ?? JSON.parse(result.content[0]?.text ?? "null"),
       await response.json()
     );
     assert.notInclude(JSON.stringify(result), "private cause");

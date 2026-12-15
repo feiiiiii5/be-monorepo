@@ -9,6 +9,7 @@ import { csrf } from "#server/csrf.ts";
 import { onError } from "#server/error.ts";
 import { language } from "#server/language.ts";
 import { links } from "#server/links.ts";
+import { mcpBodyLimit } from "#server/mcp-body-limit.ts";
 import { metrics } from "#server/metrics.ts";
 import { notFound } from "#server/not-found.ts";
 import { requestId } from "#server/request-id.ts";
@@ -44,7 +45,8 @@ export const CHAIN = [
   { layer: timing, name: "timing" },
   { layer: timeout, name: "timeout" },
   { layer: language, name: "language" },
-  { layer: csrf(matchesMcp), name: "csrf" },
+  { layer: csrf, name: "csrf" },
+  { layer: mcpBodyLimit(matchesMcp), name: "mcpBodyLimit" },
   { layer: onError, name: "onError" },
   { layer: notFound, name: "notFound" },
 ] as const satisfies readonly {

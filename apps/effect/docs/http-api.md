@@ -18,11 +18,18 @@ The app follows the default Bulletproof boundaries. See [ADR-0004](../../../docs
 - **A handler can set its own `Cache-Control`.** `secureHeaders` sets `no-cache` only when the response has no `Cache-Control`. The discovery routes use this to let caches keep them.
 - **Response headers are set with `Effect.map`, which runs only on success.** Every response made on purpose is a success value, so the 404, the csrf 403 and the timeout 504 all carry the headers. A true failure carries none.
 
-## MCP health probes
+## MCP Health Surface
 
-Connect an MCP client to `/mcp` over Streamable HTTP (protocol version `2025-06-18`). The endpoint lists only `healthStartup`, `healthLive`, and `healthReady`. They take no arguments and return the same health report as the HTTP probes. If a readiness check fails, MCP returns a tool error with the readiness report; HTTP returns that report with status 503. The endpoint accepts the configured app origin.
+Connect an MCP client to `/mcp` over Streamable HTTP. Use protocol version
+`2026-07-28`. Clients with only earlier protocol versions cannot connect.
+The server does not keep a session between requests.
 
-A browser at the configured origin can send the protocol and session headers. When
-the client is done, send a bodyless `DELETE /mcp` with the protocol version and session ID.
-Native clients can send this request without an Origin or Content-Type header.
-The transport does not expire abandoned sessions.
+The MCP Health Surface provides three read-only tools: `healthStartup`,
+`healthLive`, and `healthReady`. These tools take no arguments. They return the
+same Health Report as the HTTP Probes. If a Readiness Probe fails, the tool
+returns that report in a tool error. The HTTP Probe uses status 503.
+
+A browser can send the MCP request headers from the Allowed Origin. The server
+rejects an MCP POST larger than 16 KiB with status 413. The Agent Guide lists
+`/mcp` as a transport link, like the OpenAPI document. The Health contract
+defines the operations on both surfaces.

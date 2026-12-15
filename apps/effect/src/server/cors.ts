@@ -22,16 +22,15 @@ export const cors = (matchesMcp: RouteMatch) =>
         allowedHeaders: [
           ...defaults.allowedHeaders,
           "MCP-Protocol-Version",
-          "Mcp-Session-Id",
+          "Mcp-Method",
+          "Mcp-Name",
         ],
-        allowedMethods: [...defaults.allowedMethods, "DELETE"],
-        exposedHeaders: [...defaults.exposedHeaders, "Mcp-Session-Id"],
       });
 
       return HttpRouter.middleware(
         (effect) =>
           Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-            matchesMcp(request.url) ? mcp(effect) : http(effect)
+            matchesMcp(request.method, request.url) ? mcp(effect) : http(effect)
           ),
         { global: true }
       );
