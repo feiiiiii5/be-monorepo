@@ -17,6 +17,7 @@ import { timeout } from "#server/timeout.ts";
 import { timing } from "#server/timing.ts";
 
 import { DISCOVERY_LINKS } from "./discovery.ts";
+import { MCP_PATH } from "./paths.ts";
 import { isProbePath, quietProbes, wideEvents } from "./probes.ts";
 
 type MiddlewareLayer = Layer.Layer<
@@ -35,7 +36,7 @@ export const CHAIN = [
   { layer: quietProbes, name: "quietProbes" },
   { layer: secureHeaders, name: "secureHeaders" },
   { layer: links(DISCOVERY_LINKS), name: "links" },
-  { layer: cors, name: "cors" },
+  { layer: cors(MCP_PATH), name: "cors" },
   { layer: admission(isProbePath), name: "admission" },
   { layer: timing, name: "timing" },
   { layer: timeout, name: "timeout" },

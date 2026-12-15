@@ -174,6 +174,96 @@ describe("health probes over MCP", () => {
     assert.strictEqual(response.status, 403);
   });
 
+  it("should expose the MCP session ID to a browser at the app origin", async () => {
+    const response = await initialize(defaultApp.handler, ORIGIN);
+
+    assert.strictEqual(
+      response.headers.get("access-control-allow-origin"),
+      ORIGIN
+    );
+    assert.match(
+      response.headers.get("access-control-expose-headers") ?? "",
+      /mcp-session-id/iu
+    );
+    assert.isNotNull(response.headers.get("mcp-session-id"));
+
+    await response.text();
+  });
+
+  it("should allow MCP request headers in the browser preflight", async () => {
+    const response = await defaultApp.handler(
+      new Request(`${ORIGIN}${MCP_PATH}`, {
+        method: "OPTIONS",
+        headers: {
+          "access-control-request-headers":
+            "content-type, mcp-session-id, mcp-protocol-version",
+          "access-control-request-method": "DELETE",
+          origin: ORIGIN,
+        },
+      })
+    );
+
+    const allowed = response.headers.get("access-control-allow-headers") ?? "";
+
+    assert.strictEqual(
+      response.headers.get("access-control-allow-origin"),
+      ORIGIN
+    );
+    assert.match(allowed, /mcp-session-id/iu);
+    assert.match(allowed, /mcp-protocol-version/iu);
+    assert.match(
+      response.headers.get("access-control-allow-methods") ?? "",
+      /delete/iu
+    );
+  });
+
+  it("should preserve CORS for the original HTTP probes", async () => {
+    const response = await defaultApp.handler(
+      new Request(`${ORIGIN}${PROBES.live.path}`, {
+        method: "OPTIONS",
+        headers: {
+          "access-control-request-method": "GET",
+          origin: ORIGIN,
+        },
+      })
+    );
+
+    assert.strictEqual(
+      response.headers.get("access-control-allow-origin"),
+      ORIGIN
+    );
+    assert.deepStrictEqual(
+      response.headers.get("access-control-allow-methods")?.split(/,\s*/u),
+      ["GET", "POST", "OPTIONS"]
+    );
+    assert.deepStrictEqual(
+      response.headers.get("access-control-allow-headers")?.split(/,\s*/u),
+      ["Content-Type", "Authorization"]
+    );
+  });
+
+  it("should let the client release its own MCP session", async () => {
+    const started = await initialize(defaultApp.handler, ORIGIN);
+    const session = started.headers.get("mcp-session-id");
+
+    assert.isNotNull(session);
+
+    await started.text();
+
+    const ended = await defaultApp.handler(
+      new Request(`${ORIGIN}${MCP_PATH}`, {
+        method: "DELETE",
+        headers: {
+          "mcp-protocol-version": PROTOCOL_VERSION,
+          "mcp-session-id": session ?? "",
+          origin: ORIGIN,
+        },
+      })
+    );
+
+    assert.strictEqual(ended.status, 204);
+  });
+
   it("should list one read-only tool for each health operation", async () => {
     const call = await connect(defaultApp.handler);
     const { tools } = await call<ListResult>("tools/list", {});

@@ -21,3 +21,7 @@ The app follows the default Bulletproof boundaries. See [ADR-0004](../../../docs
 ## MCP health probes
 
 Connect an MCP client to `/mcp` over Streamable HTTP (protocol version `2025-06-18`). The endpoint lists only `healthStartup`, `healthLive`, and `healthReady`. They take no arguments and return the same health report as the HTTP probes. If a readiness check fails, MCP returns a tool error with the readiness report; HTTP returns that report with status 503. The endpoint accepts the configured app origin.
+
+A browser at the configured origin can send the protocol and session headers. When
+the client is done, send `DELETE /mcp` with the session ID to release its session.
+The transport does not expire abandoned sessions.

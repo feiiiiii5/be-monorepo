@@ -64,6 +64,7 @@ export const mcpHealth = Layer.unwrap(
       name: "Effect health probes",
       version: "1.0.0",
       path: MCP_PATH,
+      allowSessionTermination: true,
       protocols: [McpProtocol.v2025_06_18],
       allowedOrigins: [origin],
       registrations,
