@@ -41,7 +41,7 @@ export const CHAIN = [
   { layer: timing, name: "timing" },
   { layer: timeout, name: "timeout" },
   { layer: language, name: "language" },
-  { layer: csrf, name: "csrf" },
+  { layer: csrf(MCP_PATH), name: "csrf" },
   { layer: onError, name: "onError" },
   { layer: notFound, name: "notFound" },
 ] as const satisfies readonly {

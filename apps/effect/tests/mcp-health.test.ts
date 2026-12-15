@@ -52,7 +52,7 @@ interface ClientMessage {
 
 const post = async (
   handle: Handle,
-  origin: string,
+  origin: string | undefined,
   message: ClientMessage,
   extra: HeadersInit = {}
 ) => {
@@ -60,7 +60,10 @@ const post = async (
 
   headers.set("accept", "application/json, text/event-stream");
   headers.set("content-type", "application/json");
-  headers.set("origin", origin);
+
+  if (origin !== undefined) {
+    headers.set("origin", origin);
+  }
 
   return handle(
     new Request(`${ORIGIN}${MCP_PATH}`, {
@@ -71,7 +74,7 @@ const post = async (
   );
 };
 
-const initialize = async (handle: Handle, origin: string) =>
+const initialize = async (handle: Handle, origin?: string) =>
   post(handle, origin, {
     jsonrpc: "2.0",
     id: 1,
@@ -257,6 +260,27 @@ describe("health probes over MCP", () => {
           "mcp-protocol-version": PROTOCOL_VERSION,
           "mcp-session-id": session ?? "",
           origin: ORIGIN,
+        },
+      })
+    );
+
+    assert.strictEqual(ended.status, 204);
+  });
+
+  it("should release the session of a native MCP client", async () => {
+    const started = await initialize(defaultApp.handler);
+    const session = started.headers.get("mcp-session-id");
+
+    assert.isNotNull(session);
+
+    await started.text();
+
+    const ended = await defaultApp.handler(
+      new Request(`${ORIGIN}${MCP_PATH}`, {
+        method: "DELETE",
+        headers: {
+          "mcp-protocol-version": PROTOCOL_VERSION,
+          "mcp-session-id": session ?? "",
         },
       })
     );
