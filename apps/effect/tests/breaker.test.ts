@@ -5,6 +5,7 @@ import { HttpApiBuilder } from "effect/http-api";
 
 import { Api } from "#app/api.ts";
 import { chain } from "#app/chain.ts";
+import { discoveryHandlers } from "#app/discovery.ts";
 import { healthHandlers } from "#app/health.ts";
 import { READY_PATH } from "#features/health/api.ts";
 import { Unhealthy } from "#features/health/schema.ts";
@@ -41,11 +42,12 @@ const withBreaker = Layer.unwrap(
     );
 
     const health = HttpApiBuilder.layer(Api).pipe(
-      Layer.provide(
+      Layer.provide([
         healthHandlers.pipe(
           Layer.provide(Layer.succeed(Health)(Health.make([breaker.readiness])))
-        )
-      )
+        ),
+        discoveryHandlers,
+      ])
     );
 
     return Layer.mergeAll(charge, health, chain({}));

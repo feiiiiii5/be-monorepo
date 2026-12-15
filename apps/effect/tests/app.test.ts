@@ -120,7 +120,7 @@ describe("app routes", () => {
 
     assert.strictEqual(response.status, 404);
     assert.deepStrictEqual(await response.json(), {
-      fix: "Check the method and the path against the OpenAPI document at /openapi.",
+      fix: "Check the method and the path against the agent guide at /llms.txt or the OpenAPI document at /openapi.",
       location: "/nope",
       message: NOT_FOUND_MESSAGE,
     });

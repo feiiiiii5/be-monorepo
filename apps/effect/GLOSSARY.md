@@ -32,6 +32,16 @@ The Effect v4 HTTP API app. It answers three health probes, serves its own OpenA
 
 **Telemetry Backend**: The service that receives the traces, metrics and logs that this app exports over OTLP, and that people and agents query. One service for all three signals, so a log and its trace are in the same place. See [ADR-0011](../../docs/adr/0011-maple-is-the-telemetry-backend.md). _Avoid_: collector, LGTM, sink, Grafana
 
+### Discovery
+
+**Agent Guide**: The Markdown page at `/llms.txt` (llmstxt.org) that tells an agent what this API is, which operations it has and which actions come next. It is made from the `HttpApi` contract at startup, so it cannot name an operation that the contract does not have. See [ADR-0008](../../docs/adr/0008-agent-facing-responses-link-to-the-next-step.md). _Avoid_: llms page, AI docs
+
+**API Catalog**: The RFC 9727 linkset at `/.well-known/api-catalog` that links the OpenAPI document, the reference page, the Agent Guide and the Readiness Probe. _Avoid_: service registry, manifest
+
+**Discovery Links**: The RFC 8288 `Link` header that each response carries. It points to the Agent Guide, the OpenAPI document, the reference page and the API Catalog, so an agent finds them with one `HEAD` request. _Avoid_: hypermedia header
+
+**Content Signal**: The line in `/robots.txt` that says what a crawler can do with the content: `search`, `ai-input` (grounding at answer time) and `ai-train`. It is a preference, not an access control. _Avoid_: AI policy, bot rule
+
 ### Security
 
 **Allowed Origin**: The one origin this app trusts, derived from `APP_URL` by taking its origin — scheme, host and port, with no trailing slash, because that is what a browser puts in `Origin`. Two policies read it and neither owns it: CORS decides who may read a response, CSRF decides whose state-changing request is honoured. See [`apps/effect/docs/adr/0003`](./docs/adr/0003-cors-and-csrf-stay-separate-layers.md) for why those two stay separate. _Avoid_: allowed host, app url, base url
@@ -50,7 +60,7 @@ The three failure classes. See [ADR-0007](../../docs/adr/0007-failures-have-thre
 
 ### Server
 
-**Middleware Chain**: The thirteen global middleware this app wraps its router in, declared as one ordered tuple in `src/app/chain.ts` and folded once. The order is the whole of what it is: registration order is nesting order, and nesting decides what a response that never reaches the router carries out — a cors preflight leaves with no timings, a csrf 403 leaves with everything. Stated once because the count in prose drifted when it was not. _Avoid_: middleware stack, pipeline, the middlewares
+**Middleware Chain**: The fourteen global middleware this app wraps its router in, declared as one ordered tuple in `src/app/chain.ts` and folded once. The order is the whole of what it is: registration order is nesting order, and nesting decides what a response that never reaches the router carries out — a cors preflight leaves with no timings, a csrf 403 leaves with everything. Stated once because the count in prose drifted when it was not. _Avoid_: middleware stack, pipeline, the middlewares
 
 **Admission Control**: The limit on the number of requests in flight. A request takes one slot when it arrives and gives it back when its handler ends. When no slot is free, the app sheds the request. See [ADR-0009](../../docs/adr/0009-resilience-policy.md#admission-control-bulkheads-and-backpressure). _Avoid_: rate limiting, throttling
 

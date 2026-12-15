@@ -19,10 +19,10 @@ These features are in `apps/hono`, but not in this app. If these all are done, t
 
 ### Docs for LLMs
 
-- [ ] `GET /llms.txt`: the OpenAPI document of this app, as Markdown.
+- [x] `GET /llms.txt`: the OpenAPI document of this app, as Markdown.
 - [ ] `GET /llms-auth.txt`: the Better Auth OpenAPI document, as Markdown.
 - [ ] `GET /llms-docs`: all files in the `docs/` folder as one text, with the length and a token estimate.
-- [ ] Send a `Cache-Control` header on the three LLM docs routes.
+- [ ] Send a `Cache-Control` header on the three LLM docs routes. (Done for `/llms.txt`.)
 - [ ] Show the Better Auth schema as a second source on the Scalar page.
 
 ### Observability and middleware

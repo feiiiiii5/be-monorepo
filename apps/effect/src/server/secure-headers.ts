@@ -17,14 +17,23 @@ export const SECURE_HEADERS = {
 } as const;
 
 const POWERED_BY = "x-powered-by";
+const CACHE_CONTROL = "cache-control";
+
+const withSecureHeaders = (
+  response: HttpServerResponse.HttpServerResponse
+): HttpServerResponse.HttpServerResponse => {
+  const cacheControl = response.headers[CACHE_CONTROL];
+  const secured = HttpServerResponse.setHeaders(response, SECURE_HEADERS);
+
+  return HttpServerResponse.removeHeader(
+    cacheControl === undefined
+      ? secured
+      : HttpServerResponse.setHeader(secured, CACHE_CONTROL, cacheControl),
+    POWERED_BY
+  );
+};
 
 export const secureHeaders = HttpRouter.middleware(
-  (httpEffect) =>
-    Effect.map(httpEffect, (response) =>
-      HttpServerResponse.removeHeader(
-        HttpServerResponse.setHeaders(response, SECURE_HEADERS),
-        POWERED_BY
-      )
-    ),
+  (httpEffect) => Effect.map(httpEffect, withSecureHeaders),
   { global: true }
 );

@@ -9,7 +9,7 @@ import {
 export const NOT_FOUND_MESSAGE = "404 Not found";
 
 const NOT_FOUND_FIX =
-  "Check the method and the path against the OpenAPI document at /openapi.";
+  "Check the method and the path against the agent guide at /llms.txt or the OpenAPI document at /openapi.";
 
 export const isRouteNotFound = (
   error: unknown

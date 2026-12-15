@@ -1,4 +1,4 @@
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 
 import { HealthReport, Unhealthy } from "./schema.ts";
 
@@ -33,17 +33,34 @@ export class HealthApiGroup extends HttpApiGroup.make("health")
   .add(
     HttpApiEndpoint.get("startup", PROBES.startup.segment, {
       success: HealthReport,
-    })
+    }).annotateMerge(
+      OpenApi.annotations({
+        description: "Tells if the process has finished booting.",
+        summary: "Startup probe",
+      })
+    )
   )
   .add(
     HttpApiEndpoint.get("live", PROBES.live.segment, {
       success: HealthReport,
-    })
+    }).annotateMerge(
+      OpenApi.annotations({
+        description:
+          "Tells if the process is not wedged. A failure means: restart the process.",
+        summary: "Liveness probe",
+      })
+    )
   )
   .add(
     HttpApiEndpoint.get("ready", PROBES.ready.segment, {
       success: HealthReport,
       error: Unhealthy,
-    })
+    }).annotateMerge(
+      OpenApi.annotations({
+        description:
+          "Tells if the process can serve traffic, with the checks behind the answer. A 503 means: stop routing to the process.",
+        summary: "Readiness probe",
+      })
+    )
   )
   .prefix(PREFIX) {}

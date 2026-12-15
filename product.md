@@ -27,6 +27,7 @@ A **coding agent** does the work for these two users. Problem: the agent must ch
 - Admission Control, and a Bulkhead for the Probes.
 - A Circuit Breaker for outbound dependencies. No dependency uses it yet.
 - Three failure classes with fixed status codes and log levels.
+- Agent discovery: an Agent Guide at `/llms.txt`, `/robots.txt` with Content Signals, an RFC 9727 API Catalog, and RFC 8288 `Link` headers on each response.
 
 `apps/hono` is the **legacy app**. We will remove it when `apps/effect` has its features. The main features are below. The full list is in [`apps/effect/README.md`, TODO 1](apps/effect/README.md#todo-1).
 

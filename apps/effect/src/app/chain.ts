@@ -8,6 +8,7 @@ import { cors } from "#server/cors.ts";
 import { csrf } from "#server/csrf.ts";
 import { onError } from "#server/error.ts";
 import { language } from "#server/language.ts";
+import { links } from "#server/links.ts";
 import { metrics } from "#server/metrics.ts";
 import { notFound } from "#server/not-found.ts";
 import { requestId } from "#server/request-id.ts";
@@ -15,6 +16,7 @@ import { secureHeaders } from "#server/secure-headers.ts";
 import { timeout } from "#server/timeout.ts";
 import { timing } from "#server/timing.ts";
 
+import { DISCOVERY_LINKS } from "./discovery.ts";
 import { isProbePath, quietProbes, wideEvents } from "./probes.ts";
 
 type MiddlewareLayer = Layer.Layer<
@@ -32,6 +34,7 @@ export const CHAIN = [
   { layer: metrics, name: "metrics" },
   { layer: quietProbes, name: "quietProbes" },
   { layer: secureHeaders, name: "secureHeaders" },
+  { layer: links(DISCOVERY_LINKS), name: "links" },
   { layer: cors, name: "cors" },
   { layer: admission(isProbePath), name: "admission" },
   { layer: timing, name: "timing" },
